@@ -1,13 +1,13 @@
-name: Build itlwm Kexts
+name: Build Intel itlwm Kexts
 
 on:
   push:
-    branches: [ '**' ] # Hangi dalda olursanız olun (dev, main vs.) çalışır
+    branches: [ '**' ]
   workflow_dispatch:
 
 jobs:
   build:
-    name: Fast Build Kext
+    name: Build Intel (x86_64) Kexts
     runs-on: macos-14
 
     steps:
@@ -16,25 +16,21 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Build itlwm (HeliPort ile Calisan Surum)
+      - name: Build All Kexts for Intel
         run: |
-          xcodebuild -project itlwm.xcodeproj -scheme itlwm -configuration Release -derivedDataPath build_itlwm
+          # Intel (x86_64) mimarisi için tüm hedefleri derler
+          xcodebuild -project itlwm.xcodeproj -alltargets -configuration Release -derivedDataPath build_output ARCHS="x86_64" ONLY_ACTIVE_ARCH=NO
 
-      - name: Build AirportItlwm (Native Wi-Fi - Guncel Surumler)
-        run: |
-          # Hızlı olması için sadece güncel hedefleri derler, hata verirse devam eder
-          xcodebuild -project itlwm.xcodeproj -configuration Release -derivedDataPath build_airport || true
-
-      - name: Collect Kexts and Zip
+      - name: Organize and Zip Kexts
         run: |
           mkdir -p artifacts
-          find build_itlwm -name "*.kext" -exec cp -R {} artifacts/ \;
-          find build_airport -name "*.kext" -exec cp -R {} artifacts/ \; || true
+          # Derlenen tüm .kext klasörlerini topla
+          find build_output/Build/Products/Release -name "*.kext" -maxdepth 1 -exec cp -R {} artifacts/ \;
           cd artifacts
-          zip -r itlwm_builds.zip *.kext
+          zip -r ForbiddenItlwm_Intel.zip *.kext
 
-      - name: Upload Artifact
+      - name: Upload Kext Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: itlwm-kext-files
-          path: artifacts/itlwm_builds.zip
+          name: ForbiddenItlwm-Intel-Kexts
+          path: artifacts/ForbiddenItlwm_Intel.zip
