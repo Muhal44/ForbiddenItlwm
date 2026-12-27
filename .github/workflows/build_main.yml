@@ -1,0 +1,36 @@
+name: Build Intel itlwm Kexts
+
+on:
+  push:
+    branches: [ '**' ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build Intel (x86_64) Kexts
+    runs-on: macos-14
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Build All Kexts for Intel
+        run: |
+          # Intel (x86_64) mimarisi için tüm hedefleri derler
+          xcodebuild -project itlwm.xcodeproj -alltargets -configuration Release -derivedDataPath build_output ARCHS="x86_64" ONLY_ACTIVE_ARCH=NO
+
+      - name: Organize and Zip Kexts
+        run: |
+          mkdir -p artifacts
+          # Derlenen tüm .kext klasörlerini topla
+          find build_output/Build/Products/Release -name "*.kext" -maxdepth 1 -exec cp -R {} artifacts/ \;
+          cd artifacts
+          zip -r ForbiddenItlwm_Intel.zip *.kext
+
+      - name: Upload Kext Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ForbiddenItlwm-Intel-Kexts
+          path: artifacts/ForbiddenItlwm_Intel.zip
