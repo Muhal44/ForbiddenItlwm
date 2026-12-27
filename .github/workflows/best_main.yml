@@ -1,0 +1,42 @@
+name: Fast Itlwm Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ '**' ]
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Build itlwm Kext (Intel x86_64)
+        run: |
+          xcodebuild -project itlwm.xcodeproj \
+            -scheme itlwm \
+            -configuration Release \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            ARCHS="x86_64" \
+            ONLY_ACTIVE_ARCH=NO \
+            -derivedDataPath build
+
+      - name: Package Kext
+        run: |
+          mkdir -p output
+          cp -R build/Build/Products/Release/itlwm.kext output/
+          cd output
+          zip -r itlwm_Intel.zip itlwm.kext
+
+      - name: Upload Finished Kext
+        uses: actions/upload-artifact@v4
+        with:
+          name: itlwm-Intel-Kext
+          path: output/itlwm_Intel.zip
