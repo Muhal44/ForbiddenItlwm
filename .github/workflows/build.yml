@@ -1,0 +1,59 @@
+name: Build ForbiddenItlwm
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Hedef macOS Sürümü (tahoe, sequoia, sonoma, ventura)'
+        required: true
+        default: 'sequoia'
+        type: choice
+        options:
+          - tahoe
+          - sequoia
+          - sonoma
+          - ventura
+
+jobs:
+  build:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Clone MacKernelSDK
+        run: |
+          git clone https://github.com
+          cd MacKernelSDK && git checkout 3f75008
+
+      - name: Download Debug Lilu SDK
+        run: |
+          mkdir -p sdk_tree
+          cp -R MacKernelSDK sdk_tree/
+          LILU_URL=$(curl -s https://github.com | grep "browser_download_url.*DEBUG.zip" | cut -d '"' -f 4)
+          curl -L "$LILU_URL" -o Lilu-DEBUG.zip
+          unzip -q Lilu-DEBUG.zip -d lilu_tmp
+          cp -R lilu_tmp/Lilu.kext sdk_tree/
+
+      - name: Build ForbiddenItlwm
+        run: |
+          if [ "${{ github.event.inputs.target }}" == "tahoe" ]; then
+            python3 tools/build.py --out build-output
+          else
+            python3 tools/build.py --target ${{ github.event.inputs.target }} --out build-output
+          fi
+
+      - name: Build BTLEAdvFixup
+        run: |
+          if [ "${{ github.event.inputs.target }}" == "tahoe" ]; then
+            python3 tools/build_btleadv.py --out build-output --tree sdk_tree
+          else
+            python3 tools/build_btleadv.py --target ${{ github.event.inputs.target }} --out build-output --tree sdk_tree
+          fi
+
+      - name: Upload Kexts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ForbiddenItlwm-${{ github.event.inputs.target }}-AC8265
+          path: build-output/*.kext
